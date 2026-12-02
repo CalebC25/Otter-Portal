@@ -72,7 +72,7 @@
       min-height: 1.1em;
     }
 
-.login-card {
+    .login-card {
       background: #010101;
       padding: 2rem;
       border-radius: 12px;
@@ -97,7 +97,7 @@
 </head>
 <body>
 
-<!-- CSV DOWNLOAD BUTTONS -->
+<!-- CSV DOWNLOAD BUTTONS (Admins only) -->
 <button id="csv-btn" style="
   position: fixed; bottom: 1rem; left: 1rem; z-index: 10000;
   padding: 8px 16px; border: none; border-radius: 6px;
@@ -154,6 +154,7 @@
 
   <img src="./otter_gps.jpg" alt="" class="login-side-photo" />
 </div>
+
 <div id="map"></div>
 
 <button id="logout-btn" style="
@@ -193,6 +194,7 @@ const deviceSelect      = document.getElementById('device-select');
 
 let isRecoveryMode = false;
 let devicesLoaded  = false;
+let isAdmin        = false;
 
 // ---- MAP SETUP ----
 const satelliteTiles = L.tileLayer(
@@ -226,7 +228,26 @@ function setMsg(el, text, isSuccess = false) {
   el.textContent = text;
 }
 
+async function checkAdminStatus(session) {
+  const activeSession = session ?? (await supabase.auth.getSession()).data.session;
+  const userId = activeSession?.user?.id;
+  if (!userId) return false;
+
+  const { data, error } = await supabase
+    .from('app_admins')
+    .select('user_id')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) {
+    console.error('Failed to check admin status:', error);
+    return false;
+  }
+  return Boolean(data);
+}
+
 function showLoginForm() {
+  isAdmin = false;
   loginScreen.style.display = 'flex';
   loginForm.style.display   = 'block';
   resetForm.style.display   = 'none';
@@ -236,6 +257,7 @@ function showLoginForm() {
 }
 
 function showResetForm() {
+  isAdmin = false;
   loginScreen.style.display = 'flex';
   loginForm.style.display   = 'none';
   resetForm.style.display   = 'block';
@@ -246,11 +268,20 @@ function showResetForm() {
   document.getElementById('new-password').focus();
 }
 
-async function showApp() {
+async function showApp(session) {
   loginScreen.style.display = 'none';
   logoutBtn.style.display   = 'block';
-  csvBtn.style.display      = 'block';
-  csvImuBtn.style.display   = 'block';
+
+  // Keep download buttons hidden until admin status is confirmed
+  csvBtn.style.display    = 'none';
+  csvImuBtn.style.display = 'none';
+
+  isAdmin = await checkAdminStatus(session);
+  if (isAdmin) {
+    csvBtn.style.display    = 'block';
+    csvImuBtn.style.display = 'block';
+  }
+
   if (!devicesLoaded) {
     await loadDevices();
   }
@@ -361,6 +392,12 @@ async function loadDevices() {
     return;
   }
 
+  if (!data || data.length === 0) {
+    deviceSelect.innerHTML = '<option value="">No devices assigned</option>';
+    devicesLoaded = true;
+    return;
+  }
+
   deviceSelect.innerHTML = '<option value="__all__">All devices</option>';
   for (const d of data) {
     const label = d.device_name || d.device_id;
@@ -369,9 +406,11 @@ async function loadDevices() {
   devicesLoaded = true;
 }
 
-// ---- CSV DOWNLOADS ----
+// ---- CSV DOWNLOADS (Admins only) ----
 async function downloadCsv() {
+  if (!isAdmin) return;
   const deviceId = deviceSelect.value;
+  if (!deviceId) return;
 
   let query = supabase
     .from('gps_records')
@@ -412,7 +451,9 @@ async function downloadCsv() {
 csvBtn.addEventListener('click', downloadCsv);
 
 async function downloadImuCsv() {
+  if (!isAdmin) return;
   const deviceId = deviceSelect.value;
+  if (!deviceId) return;
 
   let query = supabase
     .from('imu_records')
@@ -572,10 +613,12 @@ supabase.auth.onAuthStateChange(async (event, session) => {
   if (isRecoveryMode) return;
 
   if (event === 'SIGNED_IN' && session) {
-    await showApp();
+    await showApp(session);
   } else if (event === 'SIGNED_OUT') {
+    isAdmin = false;
     trackGroup.clearLayers();
     devicesLoaded = false;
+    deviceSelect.innerHTML = '<option value="">Loading devices…</option>';
     showLoginForm();
   }
 });
@@ -628,7 +671,7 @@ async function initAuth() {
   // 4. Normal page load — restore existing session or show login
   const { data: { session } } = await supabase.auth.getSession();
   if (session) {
-    await showApp();
+    await showApp(session);
   } else {
     showLoginForm();
   }
@@ -639,3 +682,4 @@ await initAuth();
 
 </body>
 </html>
+
