@@ -32,6 +32,45 @@
       padding: 6px;
       font-size: 14px;
     }
+
+    /* Shared auth card styling */
+    .auth-input {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 10px;
+      border: 1px solid #334;
+      border-radius: 6px;
+      background: #0f3460;
+      color: #e0e0e0;
+      box-sizing: border-box;
+    }
+    .auth-btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      background: #4ecca3;
+      color: #1a1a2e;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+    .auth-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .auth-link {
+      color: #4ecca3;
+      font-size: 0.85rem;
+      text-decoration: none;
+    }
+    .auth-msg {
+      color: #e74c3c;
+      text-align: center;
+      margin: 0.75rem 0 0;
+      font-size: 0.85rem;
+      min-height: 1.1em;
+    }
   </style>
 </head>
 <body>
@@ -51,7 +90,7 @@
   cursor: pointer; font-size: 0.85rem; display: none;
 ">⬇ Download IMU</button>
 
-<!-- Login overlay -->
+<!-- Login & Password Reset overlay -->
 <div id="login-screen" style="
   display: flex; align-items: center; justify-content: center;
   position: fixed; inset: 0; z-index: 10000;
@@ -62,37 +101,37 @@
     box-shadow: 0 4px 24px rgba(0,0,0,0.5); width: 320px;
   ">
     <h2 style="margin:0 0 1.5rem; text-align:center; color:#4ecca3;">
-       OtterHub
+      OtterHub
     </h2>
-    <input id="login-email" type="email" placeholder="Email"
-      style="width:100%; padding:10px; margin-bottom:10px;
-        border:1px solid #334; border-radius:6px;
-        background:#0f3460; color:#e0e0e0; box-sizing:border-box;"
-    />
-    <input id="login-password" type="password" placeholder="Password"
-      style="width:100%; padding:10px; margin-bottom:10px;
-        border:1px solid #334; border-radius:6px;
-        background:#0f3460; color:#e0e0e0; box-sizing:border-box;"
-    />
-    <button id="login-btn" style="
-      width:100%; padding:10px; border:none; border-radius:6px;
-      background:#4ecca3; color:#1a1a2e; font-weight:bold;
-      cursor:pointer; font-size:1rem;
-    ">Sign In</button>
-    <p style="text-align:center; margin-top:0.75rem;">
-      <a href="#" id="forgot-link" style="color:#4ecca3; font-size:0.85rem; text-decoration:none;">
-        Forgot password?
-      </a>
-    </p>
-    <p id="login-error" style="
-      color:#e74c3c; text-align:center; margin:0.75rem 0 0; font-size:0.85rem;
-    "></p>
+
+    <!-- Standard Sign-In Form -->
+    <div id="login-form">
+      <input id="login-email" class="auth-input" type="email" placeholder="Email" />
+      <input id="login-password" class="auth-input" type="password" placeholder="Password" />
+      <button id="login-btn" class="auth-btn">Sign In</button>
+      <p style="text-align:center; margin-top:0.75rem;">
+        <a href="#" id="forgot-link" class="auth-link">Forgot password?</a>
+      </p>
+      <p id="login-error" class="auth-msg"></p>
+    </div>
+
+    <!-- Inline Set New Password Form -->
+    <div id="reset-form" style="display: none;">
+      <p style="text-align:center; margin:0 0 1rem; font-size:0.9rem; color:#cfd8dc;">
+        Enter your new password
+      </p>
+      <input id="new-password" class="auth-input" type="password" placeholder="New password (min 6 chars)" />
+      <input id="confirm-password" class="auth-input" type="password" placeholder="Confirm new password" />
+      <button id="update-password-btn" class="auth-btn">Update Password</button>
+      <p style="text-align:center; margin-top:0.75rem;">
+        <a href="#" id="cancel-reset-link" class="auth-link">Back to Sign In</a>
+      </p>
+      <p id="reset-error" class="auth-msg"></p>
+    </div>
   </div>
 </div>
 
-
-
-  <div id="map"></div>
+<div id="map"></div>
 
 <button id="logout-btn" style="
   display:none; position:fixed; bottom:1rem; right:1rem; z-index:10000;
@@ -100,139 +139,39 @@
   background:#e74c3c; color:white; cursor:pointer; font-size:0.85rem;
 ">Logout</button>
 
+<div id="controls">
+  <strong>Otter Tracker</strong>
+  <select id="device-select">
+    <option value="">Loading devices…</option>
+  </select>
+  <button id="refresh-btn">Refresh</button>
+</div>
 
-  <div id="controls">
-    <strong>Otter Tracker</strong>
-    <select id="device-select">
-      <option value="">Loading devices…</option>
-    </select>
-    <button id="refresh-btn">Refresh</button>
-  </div>
-
-  <script type="module">
-    // --- Your application code goes here (see blocks below) ---
-
+<script type="module">
 // ---- SUPABASE CONNECTION ----
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-const SUPABASE_URL  = 'https://jqzqsxpnryfhuldlrcuq.supabase.co';  // your project URL
-const SUPABASE_ANON = 'sb_publishable_2iYiS7kiqsdYm2yO2YIVaQ_XTe71Ft6';                          // paste from dashboard
+const SUPABASE_URL  = 'https://jqzqsxpnryfhuldlrcuq.supabase.co';
+const SUPABASE_ANON = 'sb_publishable_2iYiS7kiqsdYm2yO2YIVaQ_XTe71Ft6';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON);
 
-/* ── Auth ─────────────────────────────────────────────── */
-const loginScreen = document.getElementById('login-screen');
-const logoutBtn   = document.getElementById('logout-btn');
-const mapDiv      = document.getElementById('map');        // or whatever your map container id is
+// ---- DOM ELEMENTS ----
+const loginScreen       = document.getElementById('login-screen');
+const loginForm         = document.getElementById('login-form');
+const resetForm         = document.getElementById('reset-form');
+const loginErrorEl      = document.getElementById('login-error');
+const resetErrorEl      = document.getElementById('reset-error');
+const updatePasswordBtn = document.getElementById('update-password-btn');
+const logoutBtn         = document.getElementById('logout-btn');
+const csvBtn            = document.getElementById('csv-btn');
+const csvImuBtn         = document.getElementById('csv-imu-btn');
+const deviceSelect      = document.getElementById('device-select');
 
-async function handleLogin() {
-  const email    = document.getElementById('login-email').value;
-  const password = document.getElementById('login-password').value;
-  const errorEl  = document.getElementById('login-error');
-  errorEl.textContent = '';
-
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-
-  console.log('Auth response data:', data);
-  console.log('Auth response error:', error);
-
-  if (error) {
-    errorEl.textContent = error.message;
-  }
-}
-document.getElementById('login-btn').addEventListener('click', handleLogin);
-
-// Also allow Enter key to submit
-document.getElementById('login-password').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') handleLogin();
-});
-
-document.getElementById('logout-btn').addEventListener('click', async () => {
-  await supabase.auth.signOut();
-});
-
-
-document.getElementById('forgot-link').addEventListener('click', async (e) => {
-  e.preventDefault();
-  const email = document.getElementById('login-email').value;
-  const errorEl = document.getElementById('login-error');
-  if (!email) {
-    errorEl.textContent = 'Enter your email first, then click Forgot password.';
-    return;
-  }
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: window.location.origin + window.location.pathname
-  });
-  if (error) {
-    errorEl.textContent = error.message;
-  } else {
-    errorEl.style.color = '#4ecca3';
-    errorEl.textContent = 'Check your inbox for a password reset link.';
-  }
-});
-
-
-/* Listen for auth state changes */
-supabase.auth.onAuthStateChange((event, session) => {
-  if (event === 'PASSWORD_RECOVERY') {
-    const newPassword = prompt('Enter your new password:');
-    if (newPassword) {
-      supabase.auth.updateUser({ password: newPassword }).then(({ error }) => {
-        if (error) {
-          alert('Password update failed: ' + error.message);
-        } else {
-          alert('Password updated successfully!');
-        }
-      });
-    }
-  }
-
-  if (session) {
-    // Logged in — hide login, show map + logout
-    loginScreen.style.display = 'none';
-    logoutBtn.style.display   = 'block';
-    document.getElementById('csv-btn').style.display = 'block';   // show on login
-    document.getElementById('csv-imu-btn').style.display = 'block';
-    refreshMap();              // Load the data now that we're authenticated
-  } else {
-    // Logged out — show login, hide logout
-    loginScreen.style.display = 'flex';
-    logoutBtn.style.display   = 'none';
-    document.getElementById('csv-btn').style.display = 'none';    // hide on logout
-    document.getElementById('csv-imu-btn').style.display = 'none';
-  }
-});
-
-/* Check for existing session on page load */
-const { data: { session } } = await supabase.auth.getSession();
-if (session) {
-  loginScreen.style.display = 'none';
-  logoutBtn.style.display   = 'block';
-  document.getElementById('csv-btn').style.display = 'block';
-  document.getElementById('csv-imu-btn').style.display = 'block';
-
-  // Check if this is a password recovery redirect
-  const hashParams = new URLSearchParams(window.location.hash.substring(1));
-  if (hashParams.get('type') === 'recovery') {
-    const newPassword = prompt('Enter your new password:');
-    if (newPassword) {
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) {
-        alert('Password update failed: ' + error.message);
-      } else {
-        alert('Password updated successfully!');
-        // Clean up the URL hash
-        window.location.hash = '';
-      }
-    }
-  }
-
-  refreshMap();
-}
-
+let isRecoveryMode = false;
+let devicesLoaded  = false;
 
 // ---- MAP SETUP ----
-// Esri World Imagery — free satellite tiles, no API key needed
 const satelliteTiles = L.tileLayer(
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
   {
@@ -241,8 +180,6 @@ const satelliteTiles = L.tileLayer(
   }
 );
 
-// Optional: a labels-only layer on top of satellite imagery so you can
-// read place names. Comment this out if you don't want labels.
 const labelTiles = L.tileLayer(
   'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
   {
@@ -252,20 +189,144 @@ const labelTiles = L.tileLayer(
   }
 );
 
-// Center on your study area — adjust lat/lon and zoom to fit
 const map = L.map('map', {
-  center: [30.668, -96.365],  //
+  center: [30.668, -96.365],
   zoom: 15,
   layers: [satelliteTiles, labelTiles],
 });
 
-// Layer group that holds all the tracks — cleared on each refresh
 const trackGroup = L.layerGroup().addTo(map);
 
+// ---- AUTH UI HELPERS ----
+function setMsg(el, text, isSuccess = false) {
+  el.style.color = isSuccess ? '#4ecca3' : '#e74c3c';
+  el.textContent = text;
+}
+
+function showLoginForm() {
+  loginScreen.style.display = 'flex';
+  loginForm.style.display   = 'block';
+  resetForm.style.display   = 'none';
+  logoutBtn.style.display   = 'none';
+  csvBtn.style.display      = 'none';
+  csvImuBtn.style.display   = 'none';
+}
+
+function showResetForm() {
+  loginScreen.style.display = 'flex';
+  loginForm.style.display   = 'none';
+  resetForm.style.display   = 'block';
+  logoutBtn.style.display   = 'none';
+  csvBtn.style.display      = 'none';
+  csvImuBtn.style.display   = 'none';
+  setMsg(resetErrorEl, '');
+  document.getElementById('new-password').focus();
+}
+
+async function showApp() {
+  loginScreen.style.display = 'none';
+  logoutBtn.style.display   = 'block';
+  csvBtn.style.display      = 'block';
+  csvImuBtn.style.display   = 'block';
+  if (!devicesLoaded) {
+    await loadDevices();
+  }
+  await refreshMap();
+}
+
+// ---- AUTH HANDLERS ----
+async function handleLogin() {
+  const email    = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  setMsg(loginErrorEl, '');
+
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) {
+    setMsg(loginErrorEl, error.message);
+  }
+}
+
+document.getElementById('login-btn').addEventListener('click', handleLogin);
+document.getElementById('login-password').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') handleLogin();
+});
+
+document.getElementById('logout-btn').addEventListener('click', async () => {
+  await supabase.auth.signOut();
+});
+
+document.getElementById('forgot-link').addEventListener('click', async (e) => {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value.trim();
+  if (!email) {
+    setMsg(loginErrorEl, 'Enter your email first, then click Forgot password.');
+    return;
+  }
+  setMsg(loginErrorEl, 'Sending reset email…', true);
+
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + window.location.pathname,
+  });
+
+  if (error) {
+    setMsg(loginErrorEl, error.message);
+  } else {
+    setMsg(loginErrorEl, 'Check your inbox for a password reset link.', true);
+  }
+});
+
+async function handlePasswordUpdate() {
+  const newPassword     = document.getElementById('new-password').value;
+  const confirmPassword = document.getElementById('confirm-password').value;
+  setMsg(resetErrorEl, '');
+
+  if (newPassword.length < 6) {
+    setMsg(resetErrorEl, 'Password must be at least 6 characters.');
+    return;
+  }
+  if (newPassword !== confirmPassword) {
+    setMsg(resetErrorEl, 'Passwords do not match.');
+    return;
+  }
+
+  updatePasswordBtn.disabled = true;
+  updatePasswordBtn.textContent = 'Updating…';
+
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+
+  if (error) {
+    setMsg(resetErrorEl, 'Password update failed: ' + error.message);
+    updatePasswordBtn.disabled = false;
+    updatePasswordBtn.textContent = 'Update Password';
+    return;
+  }
+
+  setMsg(resetErrorEl, 'Password updated! Opening portal…', true);
+  document.getElementById('new-password').value = '';
+  document.getElementById('confirm-password').value = '';
+
+  setTimeout(async () => {
+    isRecoveryMode = false;
+    updatePasswordBtn.disabled = false;
+    updatePasswordBtn.textContent = 'Update Password';
+    await showApp();
+  }, 1000);
+}
+
+updatePasswordBtn.addEventListener('click', handlePasswordUpdate);
+document.getElementById('confirm-password').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') handlePasswordUpdate();
+});
+
+document.getElementById('cancel-reset-link').addEventListener('click', async (e) => {
+  e.preventDefault();
+  isRecoveryMode = false;
+  await supabase.auth.signOut();
+  setMsg(loginErrorEl, '');
+  showLoginForm();
+});
 
 // ---- DEVICE PICKER ----
-const deviceSelect = document.getElementById('device-select');
-
 async function loadDevices() {
   const { data, error } = await supabase
     .from('devices')
@@ -282,22 +343,18 @@ async function loadDevices() {
     const label = d.device_name || d.device_id;
     deviceSelect.innerHTML += `<option value="${d.device_id}">${label}</option>`;
   }
+  devicesLoaded = true;
 }
 
-await loadDevices();
-
-// Download CSV Function GPS
-
+// ---- CSV DOWNLOADS ----
 async function downloadCsv() {
   const deviceId = deviceSelect.value;
 
-  // Build query
   let query = supabase
     .from('gps_records')
     .select('device_id, utc_epoch, lat, lon, fix_quality, hacc_m, siv, hdop, pdop')
     .order('utc_epoch', { ascending: true });
 
-  // Filter to selected device (unless "All devices")
   if (deviceId !== '__all__') {
     query = query.eq('device_id', deviceId);
   }
@@ -309,22 +366,18 @@ async function downloadCsv() {
     alert('Export failed — check console for details.');
     return;
   }
-
   if (!data || data.length === 0) {
     alert('No data to export for this device.');
     return;
   }
 
-  // Convert to CSV
   const headers = Object.keys(data[0]);
   const csvRows = [headers.join(',')];
   for (const row of data) {
     csvRows.push(headers.map(h => row[h] ?? '').join(','));
   }
-  const csvString = csvRows.join('\n');
 
-  // Trigger download
-  const blob = new Blob([csvString], { type: 'text/csv' });
+  const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -333,9 +386,7 @@ async function downloadCsv() {
   URL.revokeObjectURL(url);
 }
 
-document.getElementById('csv-btn').addEventListener('click', downloadCsv);
-
-//// DOWNLOAD CSV FUNCTION IMU
+csvBtn.addEventListener('click', downloadCsv);
 
 async function downloadImuCsv() {
   const deviceId = deviceSelect.value;
@@ -356,7 +407,6 @@ async function downloadImuCsv() {
     alert('IMU export failed — check console for details.');
     return;
   }
-
   if (!data || data.length === 0) {
     alert('No IMU data to export for this device.');
     return;
@@ -367,9 +417,8 @@ async function downloadImuCsv() {
   for (const row of data) {
     csvRows.push(headers.map(h => row[h] ?? '').join(','));
   }
-  const csvString = csvRows.join('\n');
 
-  const blob = new Blob([csvString], { type: 'text/csv' });
+  const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -378,12 +427,9 @@ async function downloadImuCsv() {
   URL.revokeObjectURL(url);
 }
 
-document.getElementById('csv-imu-btn').addEventListener('click', downloadImuCsv);
-
-
+csvImuBtn.addEventListener('click', downloadImuCsv);
 
 // ---- GPS TRACK PLOTTING ----
-// Assign a color per device so multiple tags are distinguishable
 const COLORS = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#42d4f4'];
 let colorIndex = 0;
 
@@ -392,7 +438,6 @@ function getColor() {
 }
 
 async function plotGpsTrack(deviceId, color) {
-  // Fetch qualifying GPS fixes, sorted by time
   const { data, error } = await supabase
     .from('gps_records')
     .select('utc_epoch, lat, lon, fix_quality, hacc_m, siv')
@@ -406,7 +451,6 @@ async function plotGpsTrack(deviceId, color) {
   }
   if (!data || data.length === 0) return;
 
-  // Draw the track line
   const latlngs = data.map(r => [r.lat, r.lon]);
   const line = L.polyline(latlngs, {
     color: color,
@@ -414,7 +458,6 @@ async function plotGpsTrack(deviceId, color) {
     opacity: 0.8,
   }).addTo(trackGroup);
 
-  // Add circle markers at each GPS fix
   for (const r of data) {
     const time = new Date(r.utc_epoch * 1000).toLocaleString();
     L.circleMarker([r.lat, r.lon], {
@@ -432,15 +475,10 @@ async function plotGpsTrack(deviceId, color) {
       .addTo(trackGroup);
   }
 
-  // Fit the map to show the full track
   map.fitBounds(line.getBounds().pad(0.1));
 }
 
-// ---- LATEST POSITION OVERVIEW ----
 async function plotAllDevicesLatest() {
-  // Supabase doesn't support DISTINCT ON directly via the client,
-  // so we fetch recent fixes and deduplicate in JS.
-  // For a small number of devices this is fine.
   const { data, error } = await supabase
     .from('gps_records')
     .select('device_id, utc_epoch, lat, lon, fix_quality, hacc_m')
@@ -453,7 +491,6 @@ async function plotAllDevicesLatest() {
     return;
   }
 
-  // Keep only the most recent fix per device
   const latest = new Map();
   for (const r of data) {
     if (!latest.has(r.device_id)) {
@@ -474,25 +511,23 @@ async function plotAllDevicesLatest() {
       .addTo(trackGroup);
   }
 
-  // Fit map to all markers
   if (latest.size > 0) {
     const bounds = L.latLngBounds([...latest.values()].map(r => [r.lat, r.lon]));
     map.fitBounds(bounds.pad(0.2));
   }
 }
 
-// ---- EVENT HANDLERS ----
+// ---- MAP EVENT HANDLERS ----
 async function refreshMap() {
-  trackGroup.clearLayers();  // remove old tracks
+  trackGroup.clearLayers();
   colorIndex = 0;
 
   const selected = deviceSelect.value;
+  if (!selected) return;
 
   if (selected === '__all__') {
-    // Show latest position for every device
     await plotAllDevicesLatest();
   } else {
-    // Show full GPS track for the selected device
     const color = getColor();
     await plotGpsTrack(selected, color);
   }
@@ -501,9 +536,83 @@ async function refreshMap() {
 deviceSelect.addEventListener('change', refreshMap);
 document.getElementById('refresh-btn').addEventListener('click', refreshMap);
 
-// Initial load
-// await refreshMap();
+// ---- AUTH STATE LISTENER & INITIALIZATION ----
+supabase.auth.onAuthStateChange(async (event, session) => {
+  if (event === 'PASSWORD_RECOVERY') {
+    isRecoveryMode = true;
+    window.history.replaceState({}, document.title, window.location.pathname);
+    showResetForm();
+    return;
+  }
 
-  </script>
+  // Hold the inline reset form open until password update completes
+  if (isRecoveryMode) return;
+
+  if (event === 'SIGNED_IN' && session) {
+    await showApp();
+  } else if (event === 'SIGNED_OUT') {
+    trackGroup.clearLayers();
+    devicesLoaded = false;
+    showLoginForm();
+  }
+});
+
+async function initAuth() {
+  const urlParams  = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(window.location.hash.substring(1));
+
+  // 1. Display any auth redirect errors cleanly (e.g. expired links)
+  const hashError = hashParams.get('error_description') || urlParams.get('error_description');
+  if (hashError) {
+    showLoginForm();
+    setMsg(loginErrorEl, hashError.replace(/\+/g, ' '));
+    window.history.replaceState({}, document.title, window.location.pathname);
+    return;
+  }
+
+  // 2. Handle scanner-safe token_hash recovery link (?token_hash=...&type=recovery)
+  const tokenHash    = urlParams.get('token_hash');
+  const recoveryType = urlParams.get('type');
+  if (tokenHash && recoveryType === 'recovery') {
+    isRecoveryMode = true;
+    showLoginForm();
+    setMsg(loginErrorEl, 'Verifying reset link…', true);
+
+    const { error } = await supabase.auth.verifyOtp({
+      token_hash: tokenHash,
+      type: 'recovery',
+    });
+
+    window.history.replaceState({}, document.title, window.location.pathname);
+
+    if (error) {
+      isRecoveryMode = false;
+      setMsg(loginErrorEl, 'Reset link is invalid or expired. Please request a new one.');
+    } else {
+      setMsg(loginErrorEl, '');
+      showResetForm();
+    }
+    return;
+  }
+
+  // 3. Handle standard Supabase hash-based recovery link (#access_token=...&type=recovery)
+  if (hashParams.get('type') === 'recovery') {
+    isRecoveryMode = true;
+    showResetForm();
+    return;
+  }
+
+  // 4. Normal page load — restore existing session or show login
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) {
+    await showApp();
+  } else {
+    showLoginForm();
+  }
+}
+
+await initAuth();
+</script>
 
 </body>
+</html>
