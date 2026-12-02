@@ -210,6 +210,23 @@ if (session) {
   logoutBtn.style.display   = 'block';
   document.getElementById('csv-btn').style.display = 'block';
   document.getElementById('csv-imu-btn').style.display = 'block';
+
+  // Check if this is a password recovery redirect
+  const hashParams = new URLSearchParams(window.location.hash.substring(1));
+  if (hashParams.get('type') === 'recovery') {
+    const newPassword = prompt('Enter your new password:');
+    if (newPassword) {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        alert('Password update failed: ' + error.message);
+      } else {
+        alert('Password updated successfully!');
+        // Clean up the URL hash
+        window.location.hash = '';
+      }
+    }
+  }
+
   refreshMap();
 }
 
