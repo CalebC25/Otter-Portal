@@ -40,8 +40,8 @@
       margin-bottom: 10px;
       border: 1px solid #334;
       border-radius: 6px;
-      background: #0f3460;
-      color: #e0e0e0;
+      background: #500001;
+      color: #ffffff;
       box-sizing: border-box;
     }
     .auth-btn {
@@ -49,8 +49,8 @@
       padding: 10px;
       border: none;
       border-radius: 6px;
-      background: #4ecca3;
-      color: #1a1a2e;
+      background: #500001;
+      color: #e0e0e0;
       font-weight: bold;
       cursor: pointer;
       font-size: 1rem;
@@ -60,7 +60,7 @@
       cursor: not-allowed;
     }
     .auth-link {
-      color: #4ecca3;
+      color: #e0e0e0;
       font-size: 0.85rem;
       text-decoration: none;
     }
@@ -71,6 +71,28 @@
       font-size: 0.85rem;
       min-height: 1.1em;
     }
+
+.login-card {
+      background: #010101;
+      padding: 2rem;
+      border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+      width: 320px;
+      flex-shrink: 0;
+    }
+    .login-side-photo {
+      width: 280px;
+      height: 360px;
+      object-fit: cover;
+      border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+    }
+    /* Hide side photos on phones/narrow screens so the login box stays centered */
+    @media (max-width: 960px) {
+      .login-side-photo {
+        display: none;
+      }
+    }
   </style>
 </head>
 <body>
@@ -79,28 +101,28 @@
 <button id="csv-btn" style="
   position: fixed; bottom: 1rem; left: 1rem; z-index: 10000;
   padding: 8px 16px; border: none; border-radius: 6px;
-  background: #4ecca3; color: #1a1a2e; font-weight: bold;
+  background: #4ecca3; color: #500001; font-weight: bold;
   cursor: pointer; font-size: 0.85rem; display: none;
 ">⬇ Download GPS</button>
 
 <button id="csv-imu-btn" style="
   position: fixed; bottom: 1rem; left: 11rem; z-index: 10000;
   padding: 8px 16px; border: none; border-radius: 6px;
-  background: #4ecdc4; color: #1a1a2e; font-weight: bold;
+  background: #4ecdc4; color: #500001; font-weight: bold;
   cursor: pointer; font-size: 0.85rem; display: none;
 ">⬇ Download IMU</button>
 
 <!-- Login & Password Reset overlay -->
 <div id="login-screen" style="
   display: flex; align-items: center; justify-content: center;
+  gap: 2rem; padding: 1.5rem;
   position: fixed; inset: 0; z-index: 10000;
-  background: #1a1a2e; color: #e0e0e0; font-family: system-ui, sans-serif;
+  background: #500001; color: #e0e0e0; font-family: system-ui, sans-serif;
 ">
-  <div style="
-    background: #16213e; padding: 2rem; border-radius: 12px;
-    box-shadow: 0 4px 24px rgba(0,0,0,0.5); width: 320px;
-  ">
-    <h2 style="margin:0 0 1.5rem; text-align:center; color:#4ecca3;">
+  <img src="./otter_looking.jpg" alt="" class="login-side-photo" />
+
+  <div class="login-card">
+    <h2 style="margin:0 0 1.5rem; text-align:center; color:#e0e0e0;">
       OtterHub
     </h2>
 
@@ -129,8 +151,9 @@
       <p id="reset-error" class="auth-msg"></p>
     </div>
   </div>
-</div>
 
+  <img src="./otter_gps.jpg" alt="" class="login-side-photo" />
+</div>
 <div id="map"></div>
 
 <button id="logout-btn" style="
