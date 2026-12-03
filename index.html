@@ -195,6 +195,7 @@ const deviceSelect      = document.getElementById('device-select');
 let isRecoveryMode = false;
 let devicesLoaded  = false;
 let isAdmin        = false;
+let loadedDevices  = [];
 
 // ---- MAP SETUP ----
 const satelliteTiles = L.tileLayer(
@@ -392,14 +393,16 @@ async function loadDevices() {
     return;
   }
 
-  if (!data || data.length === 0) {
+  loadedDevices = data || [];
+
+  if (loadedDevices.length === 0) {
     deviceSelect.innerHTML = '<option value="">No devices assigned</option>';
     devicesLoaded = true;
     return;
   }
 
   deviceSelect.innerHTML = '<option value="__all__">All devices</option>';
-  for (const d of data) {
+  for (const d of loadedDevices) {
     const label = d.device_name || d.device_id;
     deviceSelect.innerHTML += `<option value="${d.device_id}">${label}</option>`;
   }
@@ -501,6 +504,26 @@ function getColor() {
   return COLORS[colorIndex++ % COLORS.length];
 }
 
+function createPawIcon(color) {
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" style="display:block; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.55));">
+      <circle cx="18" cy="18" r="15.5" fill="${color}" stroke="#ffffff" stroke-width="2.5" />
+      <ellipse cx="10.2" cy="15.2" rx="2.1" ry="2.9" transform="rotate(-22 10.2 15.2)" fill="#ffffff" />
+      <ellipse cx="15.0" cy="11.4" rx="2.1" ry="3.0" transform="rotate(-8 15.0 11.4)" fill="#ffffff" />
+      <ellipse cx="21.0" cy="11.4" rx="2.1" ry="3.0" transform="rotate(8 21.0 11.4)" fill="#ffffff" />
+      <ellipse cx="25.8" cy="15.2" rx="2.1" ry="2.9" transform="rotate(22 25.8 15.2)" fill="#ffffff" />
+      <path d="M12.2 21.8 C12.2 18.6, 15.0 16.8, 18.0 16.8 C21.0 16.8, 23.8 18.6, 23.8 21.8 C23.8 24.0, 21.5 25.2, 18.0 24.6 C14.5 25.2, 12.2 24.0, 12.2 21.8 Z" fill="#ffffff" />
+    </svg>
+  `;
+  return L.divIcon({
+    html: svg,
+    className: '',
+    iconSize: [36, 36],
+    iconAnchor: [18, 18],
+    popupAnchor: [0, -18],
+  });
+}
+
 async function plotGpsTrack(deviceId, color) {
   const { data, error } = await supabase
     .from('gps_records')
@@ -522,61 +545,92 @@ async function plotGpsTrack(deviceId, color) {
     opacity: 0.8,
   }).addTo(trackGroup);
 
-  for (const r of data) {
+  const latestIndex = data.length - 1;
+
+  for (let i = 0; i < data.length; i++) {
+    const r = data[i];
     const time = new Date(r.utc_epoch * 1000).toLocaleString();
-    L.circleMarker([r.lat, r.lon], {
-      radius: 5,
-      color: color,
-      fillColor: color,
-      fillOpacity: 0.7,
-    })
-      .bindPopup(
-        `<b>${deviceId}</b><br>` +
-        `${time}<br>` +
-        `Accuracy: ${r.hacc_m} m<br>` +
-        `Satellites: ${r.siv}`
-      )
-      .addTo(trackGroup);
-  }
 
-  map.fitBounds(line.getBounds().pad(0.1));
-}
-
-async function plotAllDevicesLatest() {
-  const { data, error } = await supabase
-    .from('gps_records')
-    .select('device_id, utc_epoch, lat, lon, fix_quality, hacc_m')
-    .eq('fix_quality', 'qualifying')
-    .order('utc_epoch', { ascending: false })
-    .limit(200);
-
-  if (error) {
-    console.error('Overview query failed:', error);
-    return;
-  }
-
-  const latest = new Map();
-  for (const r of data) {
-    if (!latest.has(r.device_id)) {
-      latest.set(r.device_id, r);
+    if (i === latestIndex) {
+      L.marker([r.lat, r.lon], {
+        icon: createPawIcon(color),
+        zIndexOffset: 1000,
+      })
+        .bindPopup(
+          `<b>${deviceId} (Latest)</b><br>` +
+          `${time}<br>` +
+          `Accuracy: ${r.hacc_m} m<br>` +
+          `Satellites: ${r.siv}`
+        )
+        .addTo(trackGroup);
+    } else {
+      L.circleMarker([r.lat, r.lon], {
+        radius: 5,
+        color: color,
+        fillColor: color,
+        fillOpacity: 0.7,
+      })
+        .bindPopup(
+          `<b>${deviceId}</b><br>` +
+          `${time}<br>` +
+          `Accuracy: ${r.hacc_m} m<br>` +
+          `Satellites: ${r.siv}`
+        )
+        .addTo(trackGroup);
     }
   }
 
+  if (latlngs.length === 1) {
+    map.setView(latlngs[0], 16);
+  } else {
+    map.fitBounds(line.getBounds().pad(0.1));
+  }
+}
+
+async function plotAllDevicesLatest() {
+  if (loadedDevices.length === 0) return;
+
+  const results = await Promise.all(
+    loadedDevices.map(async (d) => {
+      const { data, error } = await supabase
+        .from('gps_records')
+        .select('device_id, utc_epoch, lat, lon, fix_quality, hacc_m')
+        .eq('device_id', d.device_id)
+        .eq('fix_quality', 'qualifying')
+        .order('utc_epoch', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) {
+        console.error(`Overview query failed for ${d.device_id}:`, error);
+        return null;
+      }
+      return data ? { ...data, device_name: d.device_name } : null;
+    })
+  );
+
+  // Skip undeployed devices that have no GPS records yet
+  const activeLatest = results.filter(Boolean);
+
   colorIndex = 0;
-  for (const [devId, r] of latest) {
+  for (const r of activeLatest) {
     const color = getColor();
     const time = new Date(r.utc_epoch * 1000).toLocaleString();
+    const title = r.device_name && r.device_name !== r.device_id
+      ? `${r.device_name} (${r.device_id})`
+      : r.device_id;
+
     L.marker([r.lat, r.lon])
       .bindPopup(
-        `<b>${devId}</b><br>` +
+        `<b>${title}</b><br>` +
         `Last fix: ${time}<br>` +
         `Accuracy: ${r.hacc_m} m`
       )
       .addTo(trackGroup);
   }
 
-  if (latest.size > 0) {
-    const bounds = L.latLngBounds([...latest.values()].map(r => [r.lat, r.lon]));
+  if (activeLatest.length > 0) {
+    const bounds = L.latLngBounds(activeLatest.map(r => [r.lat, r.lon]));
     map.fitBounds(bounds.pad(0.2));
   }
 }
@@ -618,6 +672,7 @@ supabase.auth.onAuthStateChange(async (event, session) => {
     isAdmin = false;
     trackGroup.clearLayers();
     devicesLoaded = false;
+    loadedDevices = [];
     deviceSelect.innerHTML = '<option value="">Loading devices…</option>';
     showLoginForm();
   }
